@@ -39,6 +39,6 @@ final readonly class CycleCountData
             'item_ids' => $this->itemIds,
             'scheduled_date' => $this->scheduledDate,
             'notes' => $this->notes,
-        ], fn ($value): bool => $value !== null && $value !== []);
+        ], fn (string|array|null $value): bool => $value !== null && $value !== []);
     }
 }
