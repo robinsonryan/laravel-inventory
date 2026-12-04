@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
+### Added
+
+- **The item shape and its category vocabulary, for applications that have Pact.**
+  `resources/pact/shapes/item.yaml` and `resources/pact/vocabularies/item_category.yaml` state the
+  item contract once, and the service provider hands them to Pact under the package's own namespace
+  when `robinsonryan/pact` is installed. An application extends the item shape instead of restating
+  items in a form request, a resource and a TypeScript interface. A nullable field is also optional
+  on input. This package still does not require Pact; without it nothing is registered.
+
+### Changed
+
+- The quality gate runs on rector 2.9, which folded its early-return set into code quality:
+  `rector.php` no longer names the removed set. No behaviour change.
+
+### Upgrading
+
+- Nothing to migrate. A minor release under caret-on-zero because an application that has Pact now
+  gets the item shape and category vocabulary registered at boot.
+
 ## [0.4.3] - 2026-11-01
 
 ### Changed
