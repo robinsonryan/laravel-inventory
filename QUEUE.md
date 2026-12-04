@@ -287,6 +287,125 @@ and no rework owed. `vendor-pkg` is 3 commits ahead of `v0.1.1`, but all three t
 
 ## Archive
 
+### ~~Take taxon 0.5.0, then sweep this package for UUID7 violations~~ — RESOLVED 2026-09-15
+- **Resolved by**: `bbc58ab` — HasUuid7 lets PostgreSQL generate the key, TagValueInstaller stops stamping ids, and taxon and vendor are consumed by tag (taxon ^0.6.0 today). First released in 0.3.0; this entry was filed on a branch that never merged, so it is archived as found done.
+
+- **Added**: 2026-08-17 · UUID7 compliance build, fleet survey. Source contract:
+  `~/dev/sites/modern/afwd/docs/plans/uuid7-compliance.md` (§1 fleet state, §2 canonical trait)
+- **Tier**: LIGHT for the constraint bump; the sweep below is the real work — 20 model files
+  generate their key in PHP today.
+- **Why deferred**: taxon 0.5.0 is being cut in a different repository on the same day this was
+  filed. Nothing here can move until it is tagged and pushed.
+- **Current state**: `robinsonryan/taxon` `^0.3.0|@dev`, **locked at `dev-master`** — the
+  `@dev` alternative wins, so this package already tracks taxon's master branch. taxon 0.5.0
+  will arrive here on the next `composer update` whether or not anyone bumps the constraint.
+  Treat that as a reason to do this deliberately rather than discover it. (`robinsonryan/vendor`
+  is in the same position: `^0.1.1|@dev`, locked `dev-main`.)
+
+#### What changed upstream, and why it matters here
+
+**taxon 0.5.0 stops generating primary keys in PHP.** Until now taxon's
+`ConfiguresIdentifiers` concern minted a UUID with `Str::uuid7()` on a `creating` hook, so the
+`uuidv7()` column default on `tags.id` and `taggables.id` never fired. From 0.5.0 taxon leaves
+the key unset and lets PostgreSQL produce it, reading the value back through
+`INSERT ... RETURNING`. It also fixes the ordering bug that made a tag attribute unusable
+inside a factory `definition()` — the pivot row was written before the model had an id.
+
+The version number is the intended target of work in progress on **2026-08-17**. If you find a
+different number on the remote, the number here is wrong and the intent is right — take
+whatever release carries the database-generated-key change.
+
+#### Breaking change — check this before you upgrade
+
+**Any database whose `tags.id` or `taggables.id` column lacks a `uuidv7()` default will fail on
+the very next tag insert once taxon 0.5.0 is installed.** Nothing generates the key any more.
+taxon 0.5.0 ships an upgrade migration that adds the defaults to existing installs.
+
+This package's own test harness is largely insulated: `tests/TestCase.php:108` runs taxon's
+migration path directly out of the installed package, so the fresh schema each run gets
+whatever 0.5.0 defines. The exposure is in **host applications** — anything that installed
+`robinsonryan/laravel-inventory` alongside a taxon whose tag tables predate the default.
+
+Check the live columns wherever this package is installed — the migration file is not evidence:
+
+```bash
+ddev psql -c "SELECT table_name, column_name, column_default
+              FROM information_schema.columns
+              WHERE table_name IN ('tags','taggables') AND column_name = 'id';"
+```
+
+Both rows must show `uuidv7()` in `column_default`. A `NULL` means run taxon's upgrade
+migration before any code writes a tag.
+
+#### Upgrade steps
+
+1. Bump `robinsonryan/taxon` in `composer.json` to `^0.5.0|@dev` (keep the `@dev` alternative
+   if the workspace still resolves it that way; drop it if you want the constraint to mean
+   something).
+2. `ddev composer update robinsonryan/taxon`.
+3. Run the column check above against the test database, and re-check it after the suite has
+   migrated once.
+4. Run the full gate: **`ddev composer quality`** — that is `pint --test`, `phpstan analyse`,
+   `rector process --dry-run`, and `pest`, in that order. All four, not a subset.
+
+#### Before fixing anything: launch scouts across the whole package
+
+> Launch parallel read-only scout agents to sweep this entire package for violations of the
+> UUID7 convention, then fix every violation found. This is a hard constraint on every
+> Laravel/Postgres codebase, not a cleanup preference — a project found in violation is fixed,
+> not documented.
+>
+> What counts as a violation, each with the grep that finds it:
+>
+> - **A model trait or boot hook generating a key in PHP.**
+>   `grep -rn --include='*.php' -E "Str::uuid7?\(|Ramsey\\\\Uuid|Uid\\\\Uuid|newUniqueId" src database`
+>   and any `creating` hook that assigns the model's key. Laravel's `usesUniqueIds` /
+>   `newUniqueId()` mechanism counts — it is still PHP deciding the key.
+> - **Laravel's `Illuminate\Database\Eloquent\Concerns\HasUuids` trait on any model.**
+>   `grep -rn --include='*.php' -E "use HasUuids|Concerns\\\\HasUuids" src`
+> - **`$incrementing = false` (or `getIncrementing(): false`) on a model whose table has a
+>   `uuidv7()` default.** This is exactly why `create()` hands back a null key.
+>   `grep -rn --include='*.php' -E '\$incrementing\s*=\s*false|getIncrementing\(\)' src`
+> - **A hand-rolled `performInsert()` / `insertAndSetId()` override that fetches the key back.**
+>   The framework already does this.
+>   `grep -rn --include='*.php' -E 'function (performInsert|insertAndSetId)' src`
+> - **`$table->id()` or `foreignId()` in a migration.** This is a Postgres package; those are
+>   bigints. They should be `$table->uuid('id')->primary()->default(DB::raw('uuidv7()'))` and
+>   `foreignUuid()`. `grep -rn --include='*.php' -E '\$table->id\(\)|foreignId\(' database`
+>   — **zero hits today**, which is the one part of this that is already right.
+> - **A table whose model expects a database-generated key but whose `id` column has no
+>   default.** Check the live schema, not just the migration:
+>   `ddev psql -c "SELECT table_name, column_default FROM information_schema.columns WHERE column_name='id' AND table_schema='public' ORDER BY table_name;"`
+>
+> The correct shape is the canonical trait quoted verbatim in
+> `~/dev/sites/modern/afwd/docs/plans/uuid7-compliance.md` §2. Copy it; do not re-derive it. In
+> short: `$incrementing = true` and `$keyType = 'string'`, set from a trait initializer, and
+> nothing else. `$incrementing = true` does **not** mean auto-increment — in Eloquent it means
+> "the database assigns the key", which is what makes Eloquent compile the insert with
+> PostgreSQL's `returning "id"` clause and hydrate the generated UUID back onto the model.
+
+#### What this package is known to have — verified, 2026-08-17
+
+This package is in the **PHP-side generation** shape from the contract's fleet table.
+
+- `src/Concerns/HasUuid7.php` — sets `$this->usesUniqueIds = true`, declares
+  `uniqueIds(): [$this->getKeyName()]`, and returns `Symfony\Component\Uid\Uuid::v7()` from
+  `newUniqueId()`. It also overrides `getIncrementing(): false` and `getKeyType(): 'string'`.
+  Every key is minted in PHP and the column default never fires. **20 files** in `src/` use it.
+- `src/Support/TagValueInstaller.php:143-144` branches on `! $parent->getIncrementing()` and,
+  when true, mints `Str::uuid7()` for the tag row it inserts directly. Once taxon's tags become
+  database-generated that branch is both wrong and unnecessary — but read it carefully, because
+  it is the one place the package writes a taxon row without going through a model.
+- `src/Support/SchemaSupport.php` already does the right thing on the schema side: it applies
+  `default(DB::raw('uuidv7()'))` (line 42) after probing `pg_proc` for the function (line 62).
+  This is the driver-aware helper the taxon work is being written against — **leave it as the
+  reference implementation**, do not rewrite it as part of this.
+- 24 migrations under `database/migrations`, none containing a literal `uuidv7` because they
+  all go through `SchemaSupport`. Confirm the helper is actually reached from every one of them.
+
+Files actually read for the above: `composer.json`, `composer.lock`, `src/Concerns/HasUuid7.php`,
+`src/Support/SchemaSupport.php`, `src/Support/TagValueInstaller.php`, `tests/TestCase.php`.
+
 ### ~~Reservation writes are not safe under concurrency~~ — RESOLVED 2026-08-08
 - **Resolved by**: row locking, not a conditional update. `findAvailableStock()` takes
   `SELECT … FOR UPDATE` on the record it is about to charge, and `syncFromStorage()` and the expiry

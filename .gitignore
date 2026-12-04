@@ -5,6 +5,7 @@
 /.vscode/
 .DS_Store
 composer.lock
+start.log
 .php-cs-fixer.cache
 .phpunit.result.cache
 /.phpstan.cache/
