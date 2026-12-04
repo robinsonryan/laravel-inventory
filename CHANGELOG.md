@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Installs alongside taxon 0.7, hey-you 0.3 and vendor 0.5: the constraints are now `robinsonryan/taxon`
+  `^0.6.0 || ^0.7` and `robinsonryan/vendor` `^0.3.0 || ^0.4.1 || ^0.5`. The suite passes on taxon 0.7 with
+  the vendor release that allows it. No code change.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
