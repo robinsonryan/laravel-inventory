@@ -5,6 +5,7 @@
 /.vscode/
 .DS_Store
 composer.lock
+start.log
 .php-cs-fixer.cache
 .phpunit.result.cache
 /.phpstan.cache/
@@ -21,4 +22,3 @@ composer.lock
 
 # DDEV-generated router certs/config (per-machine)
 .ddev/traefik/
-start.log
