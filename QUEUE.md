@@ -283,7 +283,12 @@ and no rework owed. `vendor-pkg` is 3 commits ahead of `v0.1.1`, but all three t
   to include it and prove it with a matrix run. Same family as the constraint item above; fix both
   in one pass.
 
-### Take taxon 0.5.0, then sweep this package for UUID7 violations
+## Blocked
+
+## Archive
+
+### ~~Take taxon 0.5.0, then sweep this package for UUID7 violations~~ — RESOLVED 2026-09-15
+- **Resolved by**: `bbc58ab` — HasUuid7 lets PostgreSQL generate the key, TagValueInstaller stops stamping ids, and taxon and vendor are consumed by tag (taxon ^0.6.0 today). First released in 0.3.0; this entry was filed on a branch that never merged, so it is archived as found done.
 
 - **Added**: 2026-08-17 · UUID7 compliance build, fleet survey. Source contract:
   `~/dev/sites/modern/afwd/docs/plans/uuid7-compliance.md` (§1 fleet state, §2 canonical trait)
@@ -400,10 +405,6 @@ This package is in the **PHP-side generation** shape from the contract's fleet t
 
 Files actually read for the above: `composer.json`, `composer.lock`, `src/Concerns/HasUuid7.php`,
 `src/Support/SchemaSupport.php`, `src/Support/TagValueInstaller.php`, `tests/TestCase.php`.
-
-## Blocked
-
-## Archive
 
 ### ~~Reservation writes are not safe under concurrency~~ — RESOLVED 2026-08-08
 - **Resolved by**: row locking, not a conditional update. `findAvailableStock()` takes
