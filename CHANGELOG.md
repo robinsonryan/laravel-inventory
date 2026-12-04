@@ -7,6 +7,97 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-11-01
+
+### Changed
+
+- Allows `robinsonryan/vendor` `^0.4.1` beside `^0.3.0`. Vendor 0.4 drops its contact columns, and
+  nothing here reads them, so an application can move to it with no change on this side. Not
+  `0.4.0`: that tag holds no code of its own
+
+## [0.4.2] - 2026-10-31
+
+### Added
+
+- `NextPartSku` makes the `P-######` numbering public, so a surface that creates a part with no
+  vendor item takes the same sequence and the same step past typed skus. `CreatePartFromVendorItem`
+  uses it
+
+## [0.4.1] - 2026-10-31
+
+### Changed
+
+- **`RejectMatch` no longer writes a placeholder proposal.** A vendor item left with nothing open or
+  confirmed queues through its newest rejected row, so `PartMatch::scopeNeedsReview()` can hand back
+  a row with `status` `vetoed` and the rejected `item_id`. Such a row has nothing to confirm: a
+  surface should ask for a part, not offer Confirm, which is a person reinstating the rejection
+- `ProposeMatch` gives each pairing its own row and no longer fills an open new-part suggestion when
+  a part is proposed, so a proposal after a rejection keeps its own `created_at` and `method`, and a
+  new-part suggestion is not overwritten
+- `ConfirmMatch` always answers a proposal with no part by rule, even when a person confirmed
+
+### Fixed
+
+- A veto the rule made is no longer treated as a person's rejection: once the match that answered a
+  new-part suggestion is rejected, the suggestion can be made again instead of being discarded.
+  `PartMatch::isVetoedByRule()` says which it was
+- A vendor item no longer queues twice for a new-part suggestion and a part suggestion in either
+  order: the new-part suggestion waits behind the open part and comes forward if the part is
+  rejected. Rival parts still queue one by one
+- `ProposeClassification` and `ConfirmClassification` refuse a tag that does not belong to the axis,
+  so a tag from outside the parts tree can no longer become a part's category
+  (`ClassificationAxis::assertHolds()`, `PartFitmentDefinition::contains()`)
+- Confirming a category name two branches share raises `CannotClassifyException::ambiguousCategory()`
+  instead of creating a third category, for a person as well as the rule.
+  `isAmbiguousCategory()` tells a surface to ask which and resend the choice as a tag, and
+  `PartCategoryDefinition::named()` returns the candidates
+- A classification's retained proposal name no longer overrides an explicit pick of a different tag
+  with the same name: `PartClassification::isFor()` compares tags whenever both sides have one
+- `$item->fitment = x` and `$item->partCategory = x` now raise `CannotClassifyException`, as does any
+  other route through `setAttribute()`, including on an unsaved item. Assigning fitment used to wipe
+  the other makes and leave their confirmed rows standing. Reading both attributes is unchanged
+
+## [0.4.0] - 2026-10-31
+
+### Added
+
+- **Part matching.** New `RobinsonRyan\Inventory\Matching` module linking a vendor's part number
+  to AFWD's own part. `part_matches` holds proposed, confirmed and vetoed links, and two partial
+  unique indexes make the database refuse a second confirmed match for a vendor item, or a second
+  open proposal for one pairing. `ProposeMatch`, `ConfirmMatch` and `RejectMatch` own the state:
+  no actor means by rule, a rejection deletes nothing, a rejected pairing stays rejected across
+  re-posts, only a person can reinstate it or swap a confirmed part, and an inactive part is
+  refused. `PartMatch::scopeNeedsReview()` is the review queue. Refusals raise
+  `CannotConfirmMatchException`
+- `CreatePartFromVendorItem` makes a part numbered `P-######` from the new `part_sku_seq` Postgres
+  sequence, stepping past any sku already taken
+- **Fitment and part category.** `PartFitmentDefinition` (`part-fitment`: Ford, GM, Nissan,
+  multi-valued) and `PartCategoryDefinition` (`part-category`, a tree through taxon's `parent_id`),
+  separate from the flat `item-category`. `part_classifications` carries their proposed, confirmed
+  and vetoed state and is the history of what a part used to be; only a confirmed row becomes a
+  tag. `ProposeClassification`, `ConfirmClassification` and `RejectClassification` own it: a new
+  category never confirms by rule, a confirmed category replaces the last one, and the rule cannot
+  replace a person's choice. Refusals raise `CannotClassifyException`
+- `Item` gains `partCategory`, `fitment`, `partCategoryTag()`, `fitmentValues()`, `fitsAllMakes()`
+  and `scopeWithFitment()`
+- `ManageCategories`: create, rename, move and merge. A merge moves parts and classification rows,
+  moves children under the survivor, merges children whose names collide, and returns how many
+  parts moved, all in one transaction. Refusals raise `CannotManageCategoryException`
+- `PartCategoryInstaller::seed()` and `config('inventory.part_categories')`, the starting tree. The
+  host seeds it from its own migration; nothing here does
+- **`part_price_history`**, a view with one row per stock line, excluding credit memos. `item_id`
+  comes from the confirmed match only, so rejecting a match takes the lines off the part and leaves
+  them on the vendor item. `PartPriceHistory` is its read-only model
+- `TableResolver::vendor()`, validating a `robinsonryan/vendor` table name for raw SQL
+
+### Changed
+
+- **BREAKING: `robinsonryan/vendor` is `^0.3.0`, and `robinsonryan/taxon` is `^0.6.0`.** Vendor 0.3
+  brings `robinsonryan/hey-you`, which a consumer has to list as a `vcs` repository too, and
+  requires taxon 0.6 in any case. A consuming application's test case needs
+  `HeyYouServiceProvider` registered, because creating a vendor now writes a party
+- `Item::$tagAttributes` gains `partCategory` and `fitment`. `category` is unchanged
+
 ## [0.3.0] - 2026-09-15
 
 ### Changed
